@@ -1,0 +1,11 @@
+# Minimal git-tracks configuration — repo with no submodules and no
+# external memory index. Drop this at the root of your repo as
+# `.git-tracks.yaml` and tweak the two values below. Everything else
+# falls back to sensible defaults (see references/config-schema.md).
+
+main_branch: main
+
+# Where worktrees live. Default is a sibling folder `<repo>-tracks/`;
+# override here if you want it somewhere else. Absolute path or
+# relative-to-repo-root both work.
+worktree_root: ../my-repo-tracks

@@ -1,0 +1,48 @@
+# Full git-tracks configuration — repo with two submodules, a category
+# constraint on slugs, an external memory index, and an auto-archive
+# policy. Copy and trim to what you actually need; nothing here is
+# required.
+
+main_branch: main
+worktree_root: ~/work/my-repo-tracks
+work_dir: work
+
+# Slugs must start with one of these prefixes. Use it to keep track
+# names organised across many parallel tracks. Remove the section if
+# you don't want this constraint.
+categories:
+  - infra
+  - platform
+  - product
+
+submodules:
+  # First submodule: we actively edit it. The skills will commit,
+  # push, and bump the pointer in the superproject — but only under
+  # the pointer-commit guard (see references/submodules.md §3).
+  - path: vendor/shared-lib
+    default_branch: main
+    push_strategy: independent
+
+  # Second submodule: read-only. We bump the pointer when upstream
+  # moves, but never push the submodule itself.
+  - path: third-party/docs
+    default_branch: stable
+    push_strategy: pointer-only
+
+# External "active tracks" memory index — useful for LLM agents that
+# need to know which tracks are open. Disable by removing the block
+# or setting enabled: false.
+memory_index:
+  enabled: true
+  path: ~/.config/llm-memory/MEMORY.md
+  locking: true
+
+# Move closed track folders to <work_dir>/_archive/<slug>/ instead of
+# leaving them in place after track-finish.
+archive_finished_tracks: true
+
+# Files allowed to be auto-resolved with --theirs during track-finish
+# rebase. Reserve for regenerated artifacts only.
+conflict_auto_resolve_theirs:
+  - "**/registry/health/*.json"
+  - "**/*.lock"
