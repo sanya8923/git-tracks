@@ -4,7 +4,7 @@ description: >
   Start a new branch+worktree-per-track. Creates `track/<slug>` from
   `origin/<main_branch>`, adds a worktree under `<worktree_root>/<slug>/`,
   initialises submodules per `.git-tracks.yaml`, scaffolds `<work_dir>/<slug>/`
-  with README + journal + backlog, optionally updates the active-tracks memory
+  with a README, optionally updates the active-tracks memory
   index, and pushes the new branch. Triggers: "/track-start", "start track",
   "new track", "заведи трек", "новый трек", "стартани трек <slug>".
   Argument: <slug> (required). Do not confuse with `track-handoff` (mid-track
@@ -33,6 +33,8 @@ The full model lives in [`concepts.md`](../../references/concepts.md) and
 
 - A single small edit — just commit to `main` directly.
 - A throwaway experiment — don't pollute branch list with `track/*`.
+- One isolated session with no handoff to anyone — `claude --worktree
+  <name>` is built in and cleans up after itself.
 
 ## What it does NOT do
 
@@ -40,6 +42,24 @@ The full model lives in [`concepts.md`](../../references/concepts.md) and
   + your own edits).
 - Does NOT merge into `main` (that's `track-finish` when the track closes).
 - Does NOT rename an existing branch — it only creates a new one.
+
+---
+
+## Settings used below
+
+Defaults, overridden by `.git-tracks.yaml` at the repo root if it exists
+([schema](../../references/config-schema.md)):
+
+```bash
+MAIN_CHECKOUT="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+MAIN_BRANCH=main
+WORK_DIR=work
+WORKTREE_ROOT="${MAIN_CHECKOUT}-tracks"
+SUBMODULE_ENTRIES=()   # one "path:branch" per submodule declared in the config
+```
+
+Shell variables do not survive between Bash calls. Set them again at the top
+of every call that uses them.
 
 ---
 
@@ -92,8 +112,8 @@ Run from the main checkout.
    test -d "$WORKTREE_ROOT/<slug>" && echo EXISTS
    ```
    If EXISTS → STOP: "Worktree already there. If it's yours — `cd
-   $WORKTREE_ROOT/<slug>` and continue. If lost — `bash scripts/rescue.sh
-   <slug>`."
+   $WORKTREE_ROOT/<slug>` and continue. If lost — `bash
+   "${CLAUDE_PLUGIN_ROOT}/scripts/rescue.sh" <slug>`."
 
 4. **Check the branch `track/<slug>` doesn't exist** (local or origin).
    ```bash
@@ -152,14 +172,14 @@ on whatever the superproject pointer references.
 In the worktree:
 
 ```bash
-mkdir -p "$WORK_DIR/<slug>/handoffs"
+mkdir -p "$WORK_DIR/<slug>"
 ```
 
 If `<work_dir>/<slug>/README.md` already exists (e.g. someone pre-seeded
 it on `main` before running this skill), do **not** overwrite. Otherwise
-write the three template files. See
-[`work-folder-templates.md`](../../references/work-folder-templates.md)
-for the templates.
+write it from the template in
+[`work-folder-templates.md`](../../references/work-folder-templates.md).
+`track-handoff` adds `handoffs/` later.
 
 ---
 
@@ -213,11 +233,11 @@ Print one block:
 
 Worktree:   <worktree_root>/<slug>/
 Branch:     track/<slug> (pushed to origin)
-Work files: <work_dir>/<slug>/{README.md, journal.md, backlog.md, handoffs/}
+Work files: <work_dir>/<slug>/README.md
 
 Next — `cd <worktree_root>/<slug>` and work.
-At the end of each session — `/track-handoff <slug>` (commit + push to track branch).
-When the track is done — `/track-finish <slug>` (rebase + merge into main, drop worktree).
+At the end of each session — `/git-tracks:track-handoff <slug>` (commit + push to track branch).
+When the track is done — `/git-tracks:track-finish <slug>` (rebase + merge into main, drop worktree).
 ```
 
 ---

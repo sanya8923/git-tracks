@@ -1,0 +1,14 @@
+{
+  "name": "git-tracks",
+  "description": "The git-tracks plugin for Claude Code",
+  "owner": {
+    "name": "Alexander Shuslonov"
+  },
+  "plugins": [
+    {
+      "name": "git-tracks",
+      "source": "./",
+      "description": "Branch + worktree per long-lived work track, with a short handoff file between sessions"
+    }
+  ]
+}
