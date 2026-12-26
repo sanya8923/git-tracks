@@ -7,7 +7,7 @@
 # origin.
 #
 # Configuration (env vars):
-#   GIT_TRACKS_ROOT             — main repo checkout (default: $(git rev-parse --show-toplevel))
+#   GIT_TRACKS_ROOT             — main repo checkout (default: first entry of `git worktree list`)
 #   GIT_TRACKS_WORKTREE_ROOT    — where worktrees live (default: <repo>-tracks)
 #   GIT_TRACKS_SUBMODULES       — comma-separated `path[:branch]` pairs of
 #                                 submodules that must be initialised and pinned
@@ -16,7 +16,11 @@
 #                                 the gitlink points at.
 set -euo pipefail
 
-ROOT="${GIT_TRACKS_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+# The first entry of `git worktree list` is the main checkout, also when this
+# runs from inside a track's worktree.
+main_checkout() { git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p'; }
+ROOT="${GIT_TRACKS_ROOT:-$(main_checkout)}"
+[ -n "$ROOT" ] || { echo "STOP: not inside a git repository"; exit 2; }
 default_tracks_dir() {
   local parent base
   parent="$(dirname "$ROOT")"

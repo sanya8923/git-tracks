@@ -49,7 +49,7 @@ that.
 ```bash
 # In a skill or script, after a git operation fails with
 # "Unable to create '.git/index.lock': File exists":
-bash scripts/safe-unlock.sh "$REPO_PATH"   # defaults to "." if omitted
+bash "<plugin>/scripts/safe-unlock.sh" "$REPO_PATH"   # defaults to "." if omitted
 # Then re-run the failing git command.
 ```
 

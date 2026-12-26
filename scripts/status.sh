@@ -3,7 +3,7 @@
 # Exit 0 only when everything is healthy; otherwise print problems and exit 1.
 #
 # Configuration via environment variables (override the defaults):
-#   GIT_TRACKS_ROOT             — main repo checkout. Default: $(git rev-parse --show-toplevel)
+#   GIT_TRACKS_ROOT             — main repo checkout. Default: first entry of `git worktree list`
 #   GIT_TRACKS_WORKTREE_ROOT    — where track worktrees live.
 #                                 Default: <repo-parent>/<repo-name>-tracks
 #   GIT_TRACKS_SUBMODULES       — comma-separated `path[:branch]` pairs of
@@ -17,7 +17,11 @@
 #   GIT_TRACKS_MAIN_BRANCH      — name of the integration branch (default: main).
 set -uo pipefail
 
-ROOT="${GIT_TRACKS_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+# The first entry of `git worktree list` is the main checkout, also when this
+# runs from inside a track's worktree.
+main_checkout() { git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p'; }
+ROOT="${GIT_TRACKS_ROOT:-$(main_checkout)}"
+[ -n "$ROOT" ] || { echo "STOP: not inside a git repository"; exit 2; }
 MAIN_BRANCH="${GIT_TRACKS_MAIN_BRANCH:-main}"
 
 # Default worktree root: sibling of the repo, named "<repo>-tracks/".
@@ -39,16 +43,24 @@ if [ "$cur" = "$MAIN_BRANCH" ]; then ok "main checkout on $MAIN_BRANCH"
 else fail "main checkout on '$cur', expected $MAIN_BRANCH"; fi
 
 echo "== track worktrees =="
-while IFS= read -r line; do
-  path="$(echo "$line" | awk '{print $1}')"
-  br="$(echo "$line" | sed -n 's/.*\[\(.*\)\].*/\1/p')"
-  case "$path" in
+check_worktree() {  # $1 — path, $2 — branch (empty when detached)
+  case "$1" in
     "$ROOT") : ;;  # main checkout — checked above
     "$TRACKS_DIR"/*)
-      if echo "$br" | grep -q '^track/'; then ok "$(basename "$path") on $br"
-      else fail "$(basename "$path") on '$br', expected track/*"; fi ;;
+      case "$2" in
+        track/*) ok "$(basename "$1") on $2" ;;
+        *) fail "$(basename "$1") on '$2', expected track/*" ;;
+      esac ;;
   esac
-done < <(git -C "$ROOT" worktree list)
+}
+path=""; br=""
+while IFS= read -r line; do
+  case "$line" in
+    "worktree "*) path="${line#worktree }"; br="" ;;
+    "branch refs/heads/"*) br="${line#branch refs/heads/}" ;;
+    "") [ -z "$path" ] || check_worktree "$path" "$br"; path="" ;;
+  esac
+done < <(git -C "$ROOT" worktree list --porcelain; echo)
 
 if [ -n "${GIT_TRACKS_SUBMODULES:-}" ]; then
   echo "== submodules (in every checkout) =="

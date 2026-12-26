@@ -29,8 +29,7 @@ overridable via `worktree_root` in `.git-tracks.yaml` or
    `.git-tracks.yaml` (see [`config-schema.md`](config-schema.md)). The
    skills then guarantee the submodule stays on that branch in every
    worktree.
-4. Status files of the track (`README.md` / `journal.md` / `backlog.md` /
-   `handoffs/`) live in `<work_dir>/<slug>/` — by default `work/<slug>/`.
+4. Status files of the track (`README.md`, `handoffs/`) live in `<work_dir>/<slug>/` — by default `work/<slug>/`.
 5. If you dispatch a subagent that writes files or runs git inside an active
    track, **pass the absolute worktree path to the subagent in its prompt**,
    together with a link to this file. A subagent does not see your CLAUDE.md
@@ -43,39 +42,6 @@ overridable via `worktree_root` in `.git-tracks.yaml` or
    (`test -f`); if missing, the orchestrator writes a fallback report from
    the chat output into the same path. The subagent's chat reply is what it
    "intended to do"; the file is what actually exists — trust the file.
-
-## Phase 0 cwd-guard (canonical snippet)
-
-A skill that writes into a track-owned directory must first verify it isn't
-writing into the main checkout when a track owns the work. The strongest
-signal is the `TRACK_WORKTREE` environment variable that the orchestrator
-passes to subagents — NOT the existence of a per-item folder (a new item
-has no folder yet).
-
-```bash
-# Generic guard, no project-specific paths.
-# Pass --allow-main if you intentionally want to write in the main checkout.
-cwd="$(pwd -P)"
-main="$(git rev-parse --show-toplevel)"
-if [ -n "${TRACK_WORKTREE:-}" ]; then
-  case "$cwd" in "$TRACK_WORKTREE"*) : ;; *)
-    echo "STOP: track active ($TRACK_WORKTREE) but cwd=$cwd. cd \"$TRACK_WORKTREE\" and retry."; exit 1 ;;
-  esac
-elif [ "$cwd" = "$main" ]; then
-  owners="$(git worktree list --porcelain | awk '/^worktree /{print $2}' | grep -v "^$main$" || true)"
-  n="$(printf '%s\n' "$owners" | grep -c . || true)"
-  if [ "$n" -ge 1 ]; then
-    echo "STOP: cwd=main but there are active track worktrees. If this task belongs to a track, go to its worktree."
-    printf 'candidates:\n%s\n' "$owners"; [ "$n" -gt 1 ] && echo "(disambiguate which one)"; exit 1
-  fi
-  case " $* " in *" --allow-main "*) : ;; *)
-    echo "STOP: running in main checkout with no active track. If intentional, pass --allow-main."; exit 1 ;;
-  esac
-fi
-```
-
-> Skills keep this snippet **inline** (as a fallback), even when this file
-> isn't installed yet — so the guard works regardless of plugin state.
 
 ## Memory index write-lock (optional)
 
@@ -117,6 +83,5 @@ trap release_lock EXIT
 # … Read + Edit happen here …
 ```
 
-> Skills keep this snippet **inline** (as a fallback), same as the cwd-guard.
 > The lock is a directory, not `flock`, so it runs on macOS without
 > util-linux. Always release the lock, even if the Edit failed.

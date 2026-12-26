@@ -47,11 +47,14 @@ cd <worktree_root>/<slug>
 # → rebase on main, merge into main, remove worktree, delete track/<slug>
 
 # Inspect all live tracks
-bash scripts/status.sh
+bash <plugin>/scripts/status.sh
 
 # Restore a lost worktree (branch still on origin)
-bash scripts/rescue.sh <slug>
+bash <plugin>/scripts/rescue.sh <slug>
 ```
+
+`<plugin>` is the folder git-tracks is installed in or cloned to. Run the
+scripts from inside your own repository, or ask Claude to run them.
 
 ---
 
@@ -74,8 +77,8 @@ main                                       ← single trunk
 - `track/<slug>` is one branch per track. Based on `main`. Lives until
   the track is closed. **Merges back into `main` only when `track-finish`
   runs** — not on every handoff.
-- Pull-request flow is orthogonal: you can `track-finish --pr` (when
-  added) or merge locally and push.
+- `track-finish` merges locally and pushes. There is no pull-request mode
+  yet.
 
 ### Worktree model
 
@@ -99,7 +102,7 @@ override via `worktree_root` in `.git-tracks.yaml` or
 
 ### What goes into a track branch
 
-- `<work_dir>/<slug>/` — README, journal, handoffs, backlog for the track.
+- `<work_dir>/<slug>/` — README and handoffs for the track.
 - Any product/source files the track touches (the actual work).
 - Submodule pointer bumps for submodules declared in `.git-tracks.yaml`
   (see [`submodules.md`](submodules.md) for the pointer-commit guard).
@@ -117,17 +120,18 @@ top-level docs, adding a global script, fixing a typo. No track needed.
 
 `/track-start <slug>` performs:
 
-1. In the main checkout, verify the working tree is clean (`git status
-   --porcelain` empty). If not, stop and ask for cleanup.
-2. `git checkout main && git pull && git submodule update --init --recursive`.
-3. `git worktree add <worktree_root>/<slug> -b track/<slug>`.
+1. In the main checkout, print `git status --porcelain` for information. A
+   dirty tree does not block the start.
+2. `git fetch origin main`. The main checkout itself is not switched or
+   pulled.
+3. `git worktree add <worktree_root>/<slug> -b track/<slug> origin/main`.
 4. `cd <worktree_root>/<slug>`.
 5. `git submodule update --init --recursive` **in the worktree** — required;
    otherwise submodule directories will be empty.
 6. For every submodule declared in `.git-tracks.yaml` with a fixed
    `default_branch`, switch the submodule to that branch and fast-forward
    from origin.
-7. `mkdir -p <work_dir>/<slug>/handoffs` and seed `README.md` + `journal.md`.
+7. Create `<work_dir>/<slug>/README.md` from the template.
 8. (Optional) If `memory_index.enabled: true`, append the track to the
    `## Active tracks` section of the memory index under a write-lock
    (see [`concepts.md`](concepts.md) §"Memory index write-lock").
@@ -147,10 +151,9 @@ pushes later.
 
 `/track-handoff <slug>` performs:
 
-1. Analyse the current session — what was done, what's pending, decisions
-   made (see `skills/track-handoff/SKILL.md` Step 2).
-2. Write a handoff file at `<work_dir>/<slug>/handoffs/<date>-<title>.md`,
-   update `README.md` and `journal.md`.
+1. Write a short handoff file (about 25 lines) at
+   `<work_dir>/<slug>/handoffs/YYYY-MM-DD-session-handoff-<slug>-vN.md`.
+2. Update `latest_handoff`, `updated` and "Status" in the track's `README.md`.
 3. For every submodule declared with `push_strategy: independent`, run
    the submodule sync (see [`submodules.md`](submodules.md)): commit
    submodule edits to its tracked branch, push, then bump the submodule
@@ -158,14 +161,13 @@ pushes later.
    provably reachable from upstream (the pointer-commit guard).
 4. `git add <explicit files> && git commit -m "[<slug>] handoff vN"
    && git push origin track/<slug>`.
-5. (Optional) If `memory_index.enabled: true`, refresh the handoff link
-   in the memory index under a write-lock.
 
 **`main` is not touched on handoff.** The whole point is that work
 accumulates in the track branch until `track-finish` merges it.
 
-Options:
-- `--no-commit` — write the handoff file only, skip the commit.
+A handoff is for the next session, person or machine. When the context
+window fills up mid-work, use `/compact`; to return to the same conversation
+on the same machine, use `claude --resume`.
 
 ### Step 4 — FINISH
 
@@ -183,8 +185,7 @@ Options:
 5. `git worktree remove <worktree_root>/<slug>`.
 6. `git branch -d track/<slug>` (local) + `git push origin :track/<slug>`
    (origin).
-7. (Optional) Move the track from "Active" to "Finished" in the memory
-   index under a write-lock.
+7. (Optional) Remove the track from the memory index under a write-lock.
 
 This is the **only** moment in the lifecycle where the track's work
 lands on `main`. Every intermediate handoff commit lived in the track
@@ -217,7 +218,7 @@ git submodule update --init --recursive
 ### Restore a lost worktree
 
 ```bash
-bash scripts/rescue.sh <slug>
+bash <plugin>/scripts/rescue.sh <slug>
 ```
 
 Requires `track/<slug>` to still exist on `origin` (which is why we push
@@ -226,7 +227,7 @@ on every handoff).
 ### Health-check all worktrees
 
 ```bash
-bash scripts/status.sh   # exit 0 = healthy
+bash <plugin>/scripts/status.sh   # exit 0 = healthy
 ```
 
 ### `rm -rf`-ed the worktree folder by accident

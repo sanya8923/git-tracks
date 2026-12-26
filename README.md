@@ -1,7 +1,7 @@
 # git-tracks — Claude Code plugin
 
 Branch + worktree per long-lived work track. Three Claude Code skills
-(`/track-start`, `/track-handoff`, `/track-finish`) plus helper scripts
+(`track-start`, `track-handoff`, `track-finish`) plus helper scripts
 for parallel work on big multi-session refactors without polluting the
 integration branch.
 
@@ -32,47 +32,64 @@ fix. Tracks are for the work that's big enough to span sessions.
 
 In Claude Code:
 
-```bash
-/plugin install git-tracks   # once your marketplace is configured
+```
+/plugin marketplace add sanya8923/git-tracks
+/plugin install git-tracks@git-tracks
 ```
 
-Or clone this repo into your CC plugins directory. The skills,
-scripts, and references will be auto-discovered.
+On Claude Code 2.1.275 or later, one line does both:
+
+```
+/plugin install git-tracks --marketplace sanya8923/git-tracks
+```
 
 ## Try it
 
-In any git repo:
+In any git repo with an `origin` remote:
 
-```bash
-/track-start my-first-track
+```
+/git-tracks:track-start my-first-track
 ```
 
-This creates `track/my-first-track` branched off `main`, adds a
-worktree at `../my-repo-tracks/my-first-track/`, scaffolds
-`work/my-first-track/` (README + journal + backlog + handoffs/), and
-pushes the new branch to origin. Open the worktree in a new editor
-window and work in it.
+This creates `track/my-first-track` branched off `origin/main`, adds a
+worktree at `../my-repo-tracks/my-first-track/`, creates
+`work/my-first-track/README.md`, and pushes the new branch. Open the worktree
+in a new editor window and work in it.
 
 End of session:
 
-```bash
-/track-handoff my-first-track
+```
+/git-tracks:track-handoff my-first-track
 ```
 
-Writes a structured handoff file, updates the journal, commits and
-pushes the track branch. **Does not merge into main** — the only
-moment that happens is at finish.
+Writes a handoff file of about 25 lines (what is done and how it was checked,
+decisions, next steps, who is waiting on whom), updates the track's README,
+commits and pushes the track branch. **Does not merge into main**: that
+happens only at finish.
 
 When the work is done:
 
-```bash
-/track-finish my-first-track
+```
+/git-tracks:track-finish my-first-track
 ```
 
-Rebases the track on `main`, merges with `--no-ff`, pushes, removes
-the worktree, deletes the branch on origin. The track folder
-optionally moves to `work/_archive/` if you set
-`archive_finished_tracks: true` in `.git-tracks.yaml`.
+Rebases the track on `main`, merges with `--no-ff`, pushes, removes the
+worktree, deletes the branch on origin. Set `archive_finished_tracks: true` in
+`.git-tracks.yaml` to move the track folder to `work/_archive/`.
+
+You can also just say it: "start a track", "save a handoff", "close the
+track".
+
+## Do you need it?
+
+Claude Code covers several nearby cases on its own:
+
+| Situation | Use |
+|---|---|
+| The context window is filling up, the work goes on | `/compact` |
+| Same person, same machine, back to the same conversation | `claude --resume` |
+| One isolated session, nothing to hand over | `claude --worktree <name>` |
+| Work that spans sessions, people or machines, with its state in git | `git-tracks` |
 
 ## Configuration
 
@@ -94,10 +111,13 @@ configurations live under [`examples/`](examples/).
 
 ## Helper scripts
 
+Run them from inside your own repo (`<plugin>` is the folder git-tracks is
+cloned or installed in), or ask Claude to run them:
+
 ```bash
-bash scripts/status.sh        # health-check every live worktree
-bash scripts/rescue.sh <slug> # restore a worktree (branch still on origin)
-bash scripts/safe-unlock.sh . # safely resolve a stuck .git/index.lock
+bash <plugin>/scripts/status.sh        # health-check every live worktree
+bash <plugin>/scripts/rescue.sh <slug> # restore a worktree (branch still on origin)
+bash <plugin>/scripts/safe-unlock.sh . # safely resolve a stuck .git/index.lock
 ```
 
 `safe-unlock.sh` never blindly `rm`s the lock — it retries with
@@ -128,10 +148,11 @@ exact recipes for each push strategy and the pointer-commit guard.
 ```
 .claude-plugin/
   plugin.json           — CC plugin manifest
+  marketplace.json      — lets you install from this repo
 skills/
-  track-start/SKILL.md  — /track-start
-  track-handoff/SKILL.md — /track-handoff
-  track-finish/SKILL.md — /track-finish
+  track-start/SKILL.md  — /git-tracks:track-start
+  track-handoff/SKILL.md — /git-tracks:track-handoff
+  track-finish/SKILL.md — /git-tracks:track-finish
 scripts/
   status.sh, rescue.sh, safe-unlock.sh
 references/
@@ -142,6 +163,8 @@ references/
   safe-unlock.md        — safe-unlock.sh contract
   work-folder-templates.md
   handoff-file-template.md
+tests/
+  scripts.sh            — checks status.sh and rescue.sh on a throwaway repo
 examples/
   minimal/.git-tracks.yaml — repo with no submodules
   full/.git-tracks.yaml    — repo with submodules + memory index
@@ -155,6 +178,5 @@ MIT. See [LICENSE](LICENSE).
 
 ## Status
 
-`0.1.0` — initial release. See [CHANGELOG.md](CHANGELOG.md) for known
-limitations (notably: `scripts/init-config.sh` and GitHub-PR mode in
-`track-finish` are deferred to 0.2.x).
+`0.2.0`. See [CHANGELOG.md](CHANGELOG.md) for what changed and for known
+limitations.

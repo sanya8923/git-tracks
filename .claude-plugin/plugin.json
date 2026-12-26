@@ -1,8 +1,10 @@
 {
   "name": "git-tracks",
   "description": "Branch + worktree per long-lived work track. Three Claude Code skills (track-start, track-handoff, track-finish) plus helper scripts for parallel work on big multi-session refactors without polluting the integration branch.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": {
     "name": "Alexander Shuslonov"
-  }
+  },
+  "repository": "https://github.com/sanya8923/git-tracks",
+  "license": "MIT"
 }

@@ -57,6 +57,24 @@ Here we:
 
 ---
 
+## Settings used below
+
+Defaults, overridden by `.git-tracks.yaml` at the repo root if it exists
+([schema](../../references/config-schema.md)):
+
+```bash
+MAIN_CHECKOUT="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+MAIN_BRANCH=main
+WORK_DIR=work
+WORKTREE_ROOT="${MAIN_CHECKOUT}-tracks"
+SUBMODULE_ENTRIES=()   # one "path:branch" per submodule declared in the config
+```
+
+Shell variables do not survive between Bash calls. Set them again at the top
+of every call that uses them.
+
+---
+
 ## Step 0 — Resolve the argument to a full track name
 
 `track-finish <arg>`. The argument can be:
@@ -76,6 +94,11 @@ The rest of the skill uses `<slug>` = the resolved full name.
 ---
 
 ## Step 1 — Pre-flight check
+
+If this session entered the track's worktree with the `EnterWorktree` tool,
+leave it first with `ExitWorktree`, keeping the worktree. Claude Code blocks
+git commands aimed at the main checkout while a session is isolated in a
+worktree, and the merge below runs there.
 
 1. **Worktree exists?**
    ```bash
@@ -181,22 +204,7 @@ not blindly `rm` — the lock may be held by a live process (an MCP
 server, a parallel agent, your shell's `gitstatusd`):
 
 ```bash
-# Prefer the bundled helper:
-bash scripts/safe-unlock.sh "$MAIN_CHECKOUT"
-# Or inline (BSD/GNU stat fallback, lsof + fuser fallback):
-lock="$(git -C "$MAIN_CHECKOUT" rev-parse --git-path index.lock)"
-for s in 1 2 4 8 16; do [ ! -e "$lock" ] && break; echo "index.lock present, waiting ${s}s"; sleep "$s"; done
-if [ -e "$lock" ]; then
-  holders=""
-  if command -v lsof >/dev/null 2>&1 && lsof "$lock" >/dev/null 2>&1; then holders="$(lsof "$lock")"
-  elif command -v fuser >/dev/null 2>&1 && fuser "$lock" >/dev/null 2>&1; then holders="$(fuser -v "$lock" 2>&1)"
-  fi
-  if [ -n "$holders" ]; then echo "STOP: index.lock held by a LIVE process:"; echo "$holders"; exit 1; fi
-  mtime="$(stat -f %m "$lock" 2>/dev/null || stat -c %Y "$lock" 2>/dev/null)"
-  age=$(( $(date +%s) - mtime ))
-  [ "$age" -ge 60 ] || { echo "STOP: lock too fresh (${age}s)"; exit 1; }
-  mv "$lock" "$lock.stale.$(date +%Y%m%d-%H%M%S)"   # mv, not rm — reversible
-fi
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/safe-unlock.sh" "$MAIN_CHECKOUT"
 ```
 
 Then merge:

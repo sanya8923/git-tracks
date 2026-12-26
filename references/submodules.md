@@ -69,7 +69,7 @@ submodule commit that doesn't exist anywhere except your machine —
 anyone restoring the worktree elsewhere (CI, another session, the
 `scripts/rescue.sh` flow) breaks immediately.
 
-The guard belongs to `track-handoff` Step 5.1 (after the
+The guard belongs to `track-handoff` step 4 (after the
 independent-push attempt) and to `track-finish` rebase-conflict
 resolution (§5).
 
@@ -94,13 +94,13 @@ fi
 
 Treat `sub_synced=0` as a soft failure: the rest of the handoff still
 runs (the work folder, the track-branch commit, the push of the track
-branch). The final report in Step 6 must honestly say which submodules
+branch). The final report must honestly say which submodules
 were and were not synced. Don't pretend everything is fine just because
 the script kept running.
 
 ---
 
-## 4. Independent-push recipe (Step 5.1 of `track-handoff`)
+## 4. Independent-push recipe (step 4 of `track-handoff`)
 
 Full sequence for one submodule with `push_strategy: independent`:
 
@@ -223,6 +223,7 @@ test -z "$(git -C "$wt" status --porcelain --ignore-submodules=none)" \
   || { echo "STOP: uncommitted edits in worktree"; git -C "$wt" status --short; exit 1; }
 
 # Pre-flight 2: every declared submodule clean AND pushed to its branch.
+# SUBMODULE_ENTRIES holds one "path:branch" per declared submodule
 for entry in "${SUBMODULE_ENTRIES[@]}"; do
   sub="${entry%%:*}"
   sub_branch="${entry#*:}"

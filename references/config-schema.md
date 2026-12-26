@@ -29,7 +29,7 @@ session.
 |---|---|---|---|
 | `main_branch` | string | `main` | Integration branch. Tracks branch off it and merge back into it at `track-finish`. |
 | `worktree_root` | path | `<repo-parent>/<repo>-tracks` | Where track worktrees live. Sibling of the repo by default. Absolute or relative to repo root. |
-| `work_dir` | path | `work` | Folder inside each worktree that holds track status files (`<slug>/README.md`, `journal.md`, `backlog.md`, `handoffs/`). |
+| `work_dir` | path | `work` | Folder inside each worktree that holds track status files (`<slug>/README.md`, `<slug>/handoffs/`). |
 | `categories` | string[] | unset (no constraint) | If set, every slug must start with one of these prefixes (e.g. `infra-`, `platform-`). Skills reject slugs that don't match. |
 | `submodules` | object[] | `[]` | Submodule contract. See [`submodules.md`](submodules.md) for full semantics. Schema in §3. |
 | `memory_index` | object | `{enabled: false}` | Optional external "active tracks" index file. Schema in §4. |
@@ -67,12 +67,17 @@ The memory index is an external markdown file (typically an LLM agent's
 maintain. Without it, none of the skills touch any external file
 outside the repo.
 
+`track-start` adds the track's line and `track-finish` removes it;
+`track-handoff` leaves the index alone. If you point it at Claude Code's own
+auto memory, all worktrees of one repository already share that directory, and
+only the first 200 lines or 25 KB of `MEMORY.md` load at session start.
+
 ```yaml
 memory_index:
   enabled: true
-  path: ~/.claude/memory/MEMORY.md
+  path: ~/.claude/projects/<project>/memory/MEMORY.md
   locking: true
-  paused_path: ~/.claude/memory/work/_index-paused.md   # optional
+  paused_path: ~/notes/paused-tracks.md   # optional
 ```
 
 | Field | Required | Default | Meaning |
@@ -94,7 +99,7 @@ checkout.
 
 | Env var | YAML equivalent | Used by |
 |---|---|---|
-| `GIT_TRACKS_ROOT` | (computed: `git rev-parse --show-toplevel`) | `status.sh`, `rescue.sh`, `safe-unlock.sh` |
+| `GIT_TRACKS_ROOT` | (computed: first entry of `git worktree list`) | `status.sh`, `rescue.sh` |
 | `GIT_TRACKS_WORKTREE_ROOT` | `worktree_root` | `status.sh`, `rescue.sh` |
 | `GIT_TRACKS_MAIN_BRANCH` | `main_branch` | `status.sh` |
 | `GIT_TRACKS_SUBMODULES` | `submodules[].path[:default_branch]` (CSV) | `status.sh`, `rescue.sh` |
